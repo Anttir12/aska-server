@@ -1,0 +1,18 @@
+services:
+  aska:
+    container_name: aska
+    image: aska-server:latest
+    network_mode: bridge
+    environment:
+      - TZ=Europe/Helsinki
+      - PASSWORD=dallaspulla
+      - SERVER_NAME='Aska docker test'
+      - KEEP_WORLD_ALIVE=false
+      - PUID=1000
+      - PGUID=1000  
+    volumes:
+      - './server:/home/aska/server_files:rw'
+    ports:
+      - '27016:27016/udp'
+      - '27015:27015/udp'
+    restart: unless-stopped

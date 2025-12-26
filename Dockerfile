@@ -1,36 +1,53 @@
-FROM steamcmd/steamcmd:alpine as base
-LABEL maintainer="git@luxusburg.lu"
+FROM steamcmd/steamcmd:ubuntu
+LABEL maintainer="devduck"
 
-ARG DEBIAN_FRONTEND="noninteractive"
-VOLUME ["/home/aska/server_files"]
+ARG DEBIAN_FRONTEND=noninteractive
+ARG PUID=1000
+ARG PGUID=1000
 
-# Set environment variables
 ENV USER=aska
 ENV HOME=/home/$USER
-ENV TZ='Europe/Berlin'
+ENV TZ=Europe/Berlin
 ENV LANG=en_US.UTF-8
 ENV LC_ALL=en_US.UTF-8
 
-# Install wine xvfb and cron
-RUN apk add --no-cache wine xvfb xvfb-run doas tzdata musl musl-utils musl-locales libgcc
+VOLUME ["/home/aska/server_files"]
 
-RUN echo 'export LC_ALL=$LC_ALL' >> /etc/profile.d/locale.sh && \
-  sed -i 's|LANG=C.UTF-8|LANG=$LANG|' /etc/profile.d/locale.sh
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    wine \
+    xvfb xauth \
+    locales tzdata \
+    gosu \
+  && rm -rf /var/lib/apt/lists/*
 
-RUN ln -s /usr/lib/libgcc_s.so.1 /usr/lib/wine/x86_64-unix/
+RUN locale-gen en_US.UTF-8 && update-locale LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
 
-# add new user
-RUN addgroup -g ${PGUID:-1000} $USER && \
-    adduser -D -G $USER -u ${PUID:-1000} $USER 
+# Create "aska" user (do NOT force UID/GID if they already exist in base image)
+RUN set -eux; \
+    if id -u aska >/dev/null 2>&1; then \
+        : "user exists"; \
+    else \
+        if getent group aska >/dev/null; then \
+            useradd -m -s /bin/bash -g aska aska; \
+        else \
+            useradd -m -s /bin/bash aska; \
+        fi; \
+    fi
 
-RUN echo "permit nopass $USER as root" > /etc/doas.conf
+WORKDIR /home/aska
 
-USER $USER
-WORKDIR $HOME
+# Make sure dirs exist and are traversable (important on WSL2/rootless-like setups)
+RUN mkdir -p /home/aska/scripts /home/aska/server_files \
+ && chmod 755 /home \
+ && chmod 755 /home/aska \
+ && chmod 755 /home/aska/scripts
 
-# Copy batch files and give execute rights
-ADD --chown=$USER:$USER ./files $HOME/scripts
-RUN chmod +x $HOME/scripts/*.sh
+COPY --chmod=755 ./files/entrypoint.sh /home/aska/scripts/entrypoint.sh
+COPY --chmod=755 ./files/start.sh      /home/aska/scripts/start.sh
+COPY --chmod=755 ./files/env2cfg.sh    /home/aska/scripts/env2cfg.sh
+COPY --chmod=644 "./files/server_properties.txt" "/home/aska/scripts/server_properties.txt"
 
+# IMPORTANT: run as root so entrypoint can chown if needed
+USER root
 ENTRYPOINT ["/bin/bash", "/home/aska/scripts/entrypoint.sh"]
-CMD ["/home/aska/scripts/start.sh"]
+CMD ["/bin/bash", "/home/aska/scripts/start.sh"]

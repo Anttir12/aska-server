@@ -1,5 +1,14 @@
 #!/bin/bash
+set -e
 
-# To be able to use the volumes user aska needs access
-doas -u root chown -R aska:aska /home/aska
-exec "$@"
+PUID="${PUID:-1000}"
+PGUID="${PGUID:-1000}"
+
+export HOME=/home/aska
+export USER=aska
+mkdir -p /home/aska/server_files "$HOME"
+
+chown -R "${PUID}:${PGUID}" /home/aska/server_files || true
+chown -R "${PUID}:${PGUID}" "$HOME" || true
+
+exec gosu "${PUID}:${PGUID}" "$@"
