@@ -106,4 +106,4 @@ herbivore population = medium
 //possible options: low, medium, high
 //only works in custom mode
 bear population = medium
-
+
